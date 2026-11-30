@@ -92,7 +92,7 @@ const head = w.addStack();
 head.centerAlignContent();
 const ht = head.addText(`WAS LÄUFT BESSER? · ${PLABEL.toUpperCase()}`); ht.font = Font.semiboldSystemFont(10); ht.textColor = GREY;
 head.addSpacer();
-if (n) { const hm = head.addText(`${mood} · ${def} von ${n} defensiv`); hm.font = Font.semiboldSystemFont(11); hm.textColor = WHITE; }
+if (n) { const hm = head.addText(`${mood} · ${def}/${n}`); hm.font = Font.semiboldSystemFont(11); hm.textColor = WHITE; }
 w.addSpacer(null);
 
 const big = fam === "large" || fam === "extraLarge";
