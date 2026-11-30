@@ -1,14 +1,14 @@
 // Weltmärkte heute – Scriptable Widget (mittel)
-// DAX · Euro Stoxx 50 · S&P 500 · Nasdaq · Nikkei 225 · Hang Seng
+// S&P 500 · Nasdaq · DAX · Euro Stoxx 50 · Nikkei 225 · Hang Seng
 // Je Markt: Tagesänderung + Tagesverlauf (gestrichelt = Vortagesschluss).
 // ● = Börse offen · ○ = geschlossen. Ist die US-Börse zu, steht beim S&P/Nasdaq die Futures-Veränderung.
 // Quelle: Yahoo Finance
 
 const MARKETS = [
-  { s: "^GDAXI", n: "DAX" },
-  { s: "^STOXX50E", n: "Euro Stoxx 50" },
   { s: "^GSPC", n: "S&P 500", fut: "ES=F" },
   { s: "^IXIC", n: "Nasdaq", fut: "NQ=F" },
+  { s: "^GDAXI", n: "DAX" },
+  { s: "^STOXX50E", n: "Euro Stoxx 50" },
   { s: "^N225", n: "Nikkei 225" },
   { s: "^HSI", n: "Hang Seng" },
 ];
