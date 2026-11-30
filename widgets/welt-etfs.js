@@ -8,8 +8,8 @@ const TOP = { s: "VWCE.DE", n: "FTSE All-World" };
 const PARTS = [
   { s: "EUNL.DE", n: "MSCI World" },
   { s: "SXR8.DE", n: "S&P 500" },
-  { s: "LYP6.DE", n: "Stoxx Europe 600" },
-  { s: "IS3N.DE", n: "Schwellenländer" },
+  { s: "LYP6.DE", n: "Stoxx 600" },
+  { s: "IS3N.DE", n: "EM-Märkte" },
 ];
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
 const GREY = new Color("#8E8E93"), DIM = new Color("#636366"), GREEN = new Color("#30D158"), RED = new Color("#FF453A");
