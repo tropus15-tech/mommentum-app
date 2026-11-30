@@ -1,112 +1,121 @@
-// Faktor-Rotation – Scriptable Widget (mittel)
-// Drei Verhältnisse über 3 Monate (Linie = Verhältnis der beiden Kurse):
-//   Wachstum vs. Substanz   IWF / IWD   (Russell 1000 Growth / Value)
-//   Momentum vs. Markt      MTUM / SPY
-//   Gleich- vs. Marktgewicht RSP / SPY  (breiter Markt vs. Mega-Caps)
-// Farbe = Wirkung auf dein Depot (Tech-, Momentum- und Mega-Cap-lastig): grün = Rückenwind
-// Quelle: Yahoo Finance
+// Was läuft gerade besser? – Faktor-Duelle, Scriptable Widget (groß empfohlen, mittel = 4 Duelle)
+// Neutral, ohne Bezug zum eigenen Depot: Für jedes Duell steht, wer vorne liegt und um wie viel.
+// Linie = Verhältnis der beiden Kurse (steigt = linke Seite gewinnt). Gestrichelt = Startwert.
+//
+// Parameter: Zeitraum "1m", "3m" (Standard) oder "6m"
+// Quelle: Yahoo Finance (US-ETFs als Stellvertreter für die Faktoren)
 
-const PAIRS = [
-  { a: "IWF", b: "IWD", label: "WACHSTUM VS. SUBSTANZ", up: "Wachstum führt", down: "Substanz führt", goodWhenUp: true },
-  { a: "MTUM", b: "SPY", label: "MOMENTUM VS. MARKT", up: "Momentum führt", down: "Momentum hinkt", goodWhenUp: true },
-  { a: "RSP", b: "SPY", label: "GLEICH- VS. MARKTGEWICHT", up: "Breiter Markt führt", down: "Mega-Caps führen", goodWhenUp: false },
+const DUELS = [
+  { a: "IWF",  b: "IWD",  left: "Wachstum",  right: "Value",      label: "WACHSTUM VS. VALUE" },
+  { a: "MTUM", b: "SPY",  left: "Momentum",  right: "Markt",      label: "MOMENTUM VS. MARKT" },
+  { a: "RSP",  b: "SPY",  left: "Breiter Markt", right: "Mega-Caps", label: "GLEICH- VS. MARKTGEWICHT" },
+  { a: "IWM",  b: "SPY",  left: "Nebenwerte", right: "Standardwerte", label: "KLEIN VS. GROSS" },
+  { a: "XLY",  b: "XLP",  left: "Zyklisch",  right: "Defensiv",   label: "ZYKLISCH VS. DEFENSIV" },
+  { a: "SPY",  b: "ACWX", left: "USA",       right: "Welt ex USA", label: "USA VS. REST DER WELT" },
 ];
+const PER = { "1m": ["1mo", "1 Monat"], "3m": ["3mo", "3 Monate"], "6m": ["6mo", "6 Monate"] };
+const [RANGE, PLABEL] = PER[(args.widgetParameter || "3m").toLowerCase().trim()] || PER["3m"];
+
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
-const GREY = new Color("#8E8E93"), DIM = new Color("#636366"), GREEN = new Color("#30D158"), RED = new Color("#FF453A");
+const GREY = new Color("#8E8E93"), DIM = new Color("#636366");
+const LEFT_C = new Color("#0A84FF"), RIGHT_C = new Color("#FF9F0A");   // neutrale Seitenfarben: blau = links, orange = rechts
 const nf = (x, d = 1) => x.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
-const sgn = x => (x >= 0 ? "+" : "");
 
 const cache = {};
-async function series(sym) {
-  if (cache[sym]) return cache[sym];
-  cache[sym] = (async () => {
-    const r = new Request(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?range=3mo&interval=1d`);
+function series(sym) {
+  if (!cache[sym]) cache[sym] = (async () => {
+    const r = new Request(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?range=${RANGE}&interval=1d`);
     r.headers = { "User-Agent": UA, "Accept": "application/json" }; r.timeoutInterval = 15;
-    const res = (await r.loadJSON()).chart.result[0];
-    const map = {};
+    const res = (await r.loadJSON()).chart.result[0], map = {};
     res.timestamp.forEach((t, i) => {
       const c = res.indicators.quote[0].close[i];
       if (c != null) map[new Date(t * 1000).toISOString().slice(0, 10)] = c;
     });
-    // letzter Wert = aktueller Kurs
     const days = Object.keys(map).sort();
-    map[days[days.length - 1]] = res.meta.regularMarketPrice;
+    map[days[days.length - 1]] = res.meta.regularMarketPrice;   // letzter Punkt = aktueller Kurs
     return map;
   })();
   return cache[sym];
 }
 
-async function ratio(p) {
+async function duel(d) {
   try {
-    const [A, B] = await Promise.all([series(p.a), series(p.b)]);
-    const days = Object.keys(A).filter(d => B[d] != null).sort();
-    const r = days.map(d => A[d] / B[d]);
-    const last = r[r.length - 1];
-    const m1 = r[Math.max(0, r.length - 22)];
-    return { ...p, r, ch3: (last / r[0] - 1) * 100, ch1: (last / m1 - 1) * 100 };
-  } catch (e) { return { ...p, error: true }; }
+    const [A, B] = await Promise.all([series(d.a), series(d.b)]);
+    const days = Object.keys(A).filter(x => B[x] != null).sort();
+    const r = days.map(x => A[x] / B[x]);
+    return { ...d, r, ch: (r[r.length - 1] / r[0] - 1) * 100 };
+  } catch (e) { return { ...d, error: true }; }
 }
 
 function spark(values, w, h, color) {
-  const d = new DrawContext();
-  d.size = new Size(w, h); d.opaque = false; d.respectScreenScale = true;
+  const dc = new DrawContext();
+  dc.size = new Size(w, h); dc.opaque = false; dc.respectScreenScale = true;
   if (values && values.length > 1) {
     const min = Math.min(...values), max = Math.max(...values), rng = max - min || 1;
-    // Mittellinie = Startwert (Verhältnis zu Beginn des Zeitraums)
-    const y0 = h - 2 - (values[0] - min) / rng * (h - 4);
+    const y = v => h - 2 - (v - min) / rng * (h - 4);
+    const y0 = y(values[0]);
     for (let x = 0; x < w; x += 6) {
       const p = new Path(); p.move(new Point(x, y0)); p.addLine(new Point(Math.min(x + 3, w), y0));
-      d.addPath(p); d.setStrokeColor(new Color("#8E8E93", 0.5)); d.setLineWidth(1); d.strokePath();
+      dc.addPath(p); dc.setStrokeColor(new Color("#8E8E93", 0.5)); dc.setLineWidth(1); dc.strokePath();
     }
     const p = new Path();
-    values.forEach((v, i) => {
-      const pt = new Point(i / (values.length - 1) * w, h - 2 - (v - min) / rng * (h - 4));
-      i === 0 ? p.move(pt) : p.addLine(pt);
-    });
-    d.addPath(p); d.setStrokeColor(color); d.setLineWidth(2); d.strokePath();
+    values.forEach((v, i) => { const pt = new Point(i / (values.length - 1) * w, y(v)); i === 0 ? p.move(pt) : p.addLine(pt); });
+    dc.addPath(p); dc.setStrokeColor(color); dc.setLineWidth(2); dc.strokePath();
   }
-  return d.getImage();
+  return dc.getImage();
 }
 
-const data = await Promise.all(PAIRS.map(ratio));
+const fam = config.widgetFamily || "large";
+const list = fam === "large" || fam === "extraLarge" ? DUELS : DUELS.slice(0, 4);
+const data = await Promise.all(list.map(duel));
 
 const w = new ListWidget();
 const bg = new LinearGradient();
 bg.colors = [new Color("#1C1C1E"), new Color("#0B0B0C")]; bg.locations = [0, 1];
 w.backgroundGradient = bg;
-w.setPadding(10, 14, 8, 14);
+w.setPadding(12, 14, 10, 14);
 w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
 w.url = URLScheme.forRunningScript();
 
-data.forEach((e, i) => {
+const head = w.addStack();
+const ht = head.addText(`WAS LÄUFT BESSER? · ${PLABEL.toUpperCase()}`); ht.font = Font.semiboldSystemFont(10); ht.textColor = GREY;
+w.addSpacer(null);
+
+const big = fam === "large" || fam === "extraLarge";
+data.forEach(e => {
   const row = w.addStack(); row.layoutHorizontally(); row.centerAlignContent();
-  const left = row.addStack(); left.layoutVertically(); left.size = new Size(140, 0);
-  const l = left.addText(e.label); l.font = Font.semiboldSystemFont(9); l.textColor = GREY; l.lineLimit = 1; l.minimumScaleFactor = 0.8;
-  const good = e.error ? null : ((e.ch3 >= 0) === e.goodWhenUp);
-  const col = e.error ? Color.gray() : (good ? GREEN : RED);
-  const v = left.addText(e.error ? "keine Daten" : (e.ch3 >= 0 ? e.up : e.down));
-  v.font = Font.semiboldSystemFont(13); v.textColor = Color.white(); v.lineLimit = 1; v.minimumScaleFactor = 0.8;
+  const left = row.addStack(); left.layoutVertically();
+  if (big) { const l = left.addText(e.label); l.font = Font.semiboldSystemFont(9); l.textColor = GREY; l.lineLimit = 1; }
 
-  row.addSpacer();
-  if (!e.error) { const img = row.addImage(spark(e.r, 80, 24, col)); img.imageSize = new Size(80, 24); }
-  row.addSpacer(10);
+  if (e.error) {
+    const x = left.addText("keine Daten"); x.font = Font.semiboldSystemFont(13); x.textColor = GREY;
+  } else {
+    const leftWins = e.ch >= 0;
+    const col = leftWins ? LEFT_C : RIGHT_C;
+    // Führende Seite hell und farbig, unterlegene Seite grau
+    const st = left.addStack(); st.layoutHorizontally(); st.bottomAlignContent();
+    const a = st.addText(e.left); a.font = Font.semiboldSystemFont(big ? 14 : 12); a.textColor = leftWins ? LEFT_C : DIM; a.lineLimit = 1;
+    const vs = st.addText("  vs.  "); vs.font = Font.systemFont(big ? 11 : 10); vs.textColor = DIM;
+    const b = st.addText(e.right); b.font = Font.semiboldSystemFont(big ? 14 : 12); b.textColor = leftWins ? DIM : RIGHT_C; b.lineLimit = 1;
 
-  const right = row.addStack(); right.layoutVertically(); right.size = new Size(58, 0);
-  const big = right.addText(e.error ? "–" : `${sgn(e.ch3)}${nf(e.ch3)}%`);
-  big.font = Font.boldRoundedSystemFont(16); big.textColor = col; big.rightAlignText(); big.lineLimit = 1; big.minimumScaleFactor = 0.8;
-  const sm = right.addText(e.error ? "" : `1M ${sgn(e.ch1)}${nf(e.ch1)}%`);
-  sm.font = Font.mediumSystemFont(9); sm.textColor = GREY; sm.rightAlignText();
+    row.addSpacer();
+    if (big) { const img = row.addImage(spark(e.r, 70, 22, col)); img.imageSize = new Size(70, 22); row.addSpacer(10); }
 
-  if (i < data.length - 1) w.addSpacer(null);
+    const right = row.addStack(); right.layoutVertically(); right.size = new Size(big ? 82 : 74, 0);
+    const v = right.addText(`+${nf(Math.abs(e.ch))}%`);
+    v.font = Font.boldRoundedSystemFont(big ? 17 : 14); v.textColor = col; v.rightAlignText(); v.lineLimit = 1;
+    const who = right.addText(`für ${leftWins ? e.left : e.right}`);
+    who.font = Font.mediumSystemFont(9); who.textColor = GREY; who.rightAlignText(); who.lineLimit = 1; who.minimumScaleFactor = 0.7;
+  }
+  w.addSpacer(null);
 });
 
-w.addSpacer(6);
 const foot = w.addStack();
-const fl = foot.addText("Verhältnis 3 Monate · grün = Rückenwind fürs Depot"); fl.font = Font.systemFont(9); fl.textColor = DIM;
+const fl = foot.addText(`Vorsprung über ${PLABEL} · Linie = Verhältnis`); fl.font = Font.systemFont(9); fl.textColor = DIM;
 foot.addSpacer();
 const tf = new DateFormatter(); tf.useShortTimeStyle();
 const fr = foot.addText(`Stand ${tf.string(new Date())}`); fr.font = Font.systemFont(9); fr.textColor = DIM;
 
 if (config.runsInWidget) Script.setWidget(w);
-else await w.presentMedium();
+else if (big) await w.presentLarge(); else await w.presentMedium();
 Script.complete();
