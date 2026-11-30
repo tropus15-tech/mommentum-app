@@ -73,7 +73,7 @@ function spark(values, wd, h, color) {
       const pt = new Point(i / (values.length - 1) * wd, h - 1.5 - (v - min) / rng * (h - 3));
       i === 0 ? p.move(pt) : p.addLine(pt);
     });
-    d.addPath(p); d.setStrokeColor(color); d.setLineWidth(1.5); d.strokePath();
+    d.addPath(p); d.setStrokeColor(color); d.setLineWidth(2); d.strokePath();
   }
   return d.getImage();
 }
@@ -81,13 +81,13 @@ function spark(values, wd, h, color) {
 // c = { label, value, valueColor, sub, subColor, series, lineColor }
 function cell(parent, c) {
   const s = parent.addStack(); s.layoutVertically(); s.size = new Size(cellW, 0);
-  const l = s.addText(c.label); l.font = Font.semiboldSystemFont(10); l.textColor = GREY; l.lineLimit = 1; l.minimumScaleFactor = 0.8;
-  const v = s.addText(c.value); v.font = Font.boldRoundedSystemFont(20); v.textColor = c.valueColor || WHITE;
+  const l = s.addText(c.label); l.font = Font.semiboldSystemFont(11); l.textColor = GREY; l.lineLimit = 1; l.minimumScaleFactor = 0.8;
+  const v = s.addText(c.value); v.font = Font.boldRoundedSystemFont(24); v.textColor = c.valueColor || WHITE;
   v.lineLimit = 1; v.minimumScaleFactor = 0.7;
-  const t = s.addText(c.sub); t.font = Font.mediumSystemFont(10); t.textColor = c.subColor || GREY; t.lineLimit = 1; t.minimumScaleFactor = 0.8;
+  const t = s.addText(c.sub); t.font = Font.mediumSystemFont(11); t.textColor = c.subColor || GREY; t.lineLimit = 1; t.minimumScaleFactor = 0.8;
   if (c.series) {
-    s.addSpacer(4);
-    const img = s.addImage(spark(c.series, cellW, 20, c.lineColor || LINE)); img.imageSize = new Size(cellW, 20);
+    s.addSpacer(6);
+    const img = s.addImage(spark(c.series, cellW, 30, c.lineColor || LINE)); img.imageSize = new Size(cellW, 30);
   }
 }
 
