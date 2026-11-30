@@ -84,7 +84,7 @@ function cell(parent, c) {
   const l = s.addText(c.label); l.font = Font.semiboldSystemFont(11); l.textColor = GREY; l.lineLimit = 1; l.minimumScaleFactor = 0.8;
   const v = s.addText(c.value); v.font = Font.boldRoundedSystemFont(24); v.textColor = c.valueColor || WHITE;
   v.lineLimit = 1; v.minimumScaleFactor = 0.7;
-  const t = s.addText(c.sub); t.font = Font.mediumSystemFont(11); t.textColor = c.subColor || GREY; t.lineLimit = 1; t.minimumScaleFactor = 0.8;
+  const t = s.addText(c.sub); t.font = Font.boldRoundedSystemFont(14); t.textColor = c.subColor || GREY; t.lineLimit = 1; t.minimumScaleFactor = 0.8;
   if (c.series) {
     s.addSpacer(6);
     const img = s.addImage(spark(c.series, cellW, 30, c.lineColor || LINE)); img.imageSize = new Size(cellW, 30);
