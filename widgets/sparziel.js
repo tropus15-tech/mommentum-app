@@ -60,27 +60,27 @@ w.setPadding(12, 14, 10, 14);
 w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
 w.url = URLScheme.forRunningScript();
 
-const l = w.addText(`SPARZIEL ${eur(cfg.ziel)}`); l.font = Font.semiboldSystemFont(10); l.textColor = GREY; l.lineLimit = 1; l.minimumScaleFactor = 0.8;
+const l = w.addText(`SPARZIEL ${eur(cfg.ziel)}`); l.font = Font.semiboldSystemFont(12); l.textColor = GREY; l.lineLimit = 1; l.minimumScaleFactor = 0.8;
 
 if (value == null) {
   const e = w.addText("keine Kursdaten"); e.font = Font.mediumSystemFont(12); e.textColor = RED;
 } else {
   const frac = Math.min(1, value / cfg.ziel);
-  const v = w.addText(eur(value)); v.font = Font.boldRoundedSystemFont(fam === "small" ? 22 : 26); v.textColor = Color.white();
+  const v = w.addText(eur(value)); v.font = Font.boldRoundedSystemFont(fam === "small" ? 28 : 32); v.textColor = Color.white();
   v.lineLimit = 1; v.minimumScaleFactor = 0.7;
-  const c = w.addText(`${dayChg >= 0 ? "+" : ""}${eur(dayChg)} heute`); c.font = Font.mediumSystemFont(10);
+  const c = w.addText(`${dayChg >= 0 ? "+" : ""}${eur(dayChg)} heute`); c.font = Font.boldRoundedSystemFont(13);
   c.textColor = dayChg >= 0 ? GREEN : RED;
   w.addSpacer(8);
 
   // Fortschrittsbalken
-  const bw = fam === "small" ? 130 : 300, bh = 8;
+  const bw = fam === "small" ? 130 : 300, bh = 12;
   const d = new DrawContext(); d.size = new Size(bw, bh); d.opaque = false; d.respectScreenScale = true;
-  const bgp = new Path(); bgp.addRoundedRect(new Rect(0, 0, bw, bh), 4, 4); d.addPath(bgp); d.setFillColor(new Color("#3A3A3C")); d.fillPath();
-  const fp = new Path(); fp.addRoundedRect(new Rect(0, 0, Math.max(bh, bw * frac), bh), 4, 4); d.addPath(fp); d.setFillColor(BLUE); d.fillPath();
+  const bgp = new Path(); bgp.addRoundedRect(new Rect(0, 0, bw, bh), 6, 6); d.addPath(bgp); d.setFillColor(new Color("#3A3A3C")); d.fillPath();
+  const fp = new Path(); fp.addRoundedRect(new Rect(0, 0, Math.max(bh, bw * frac), bh), 6, 6); d.addPath(fp); d.setFillColor(BLUE); d.fillPath();
   const img = w.addImage(d.getImage()); img.imageSize = new Size(bw, bh);
   w.addSpacer(3);
   const pr = w.addText(`${Math.round(frac * 100)} % erreicht · fehlen ${eur(Math.max(0, cfg.ziel - value))}`);
-  pr.font = Font.mediumSystemFont(10); pr.textColor = GREY; pr.lineLimit = 1; pr.minimumScaleFactor = 0.7;
+  pr.font = Font.mediumSystemFont(12); pr.textColor = GREY; pr.lineLimit = 1; pr.minimumScaleFactor = 0.7;
 
   w.addSpacer(6);
   const n = monthsToGoal(value, cfg.ziel, cfg.rate, cfg.rendite);
@@ -89,9 +89,9 @@ if (value == null) {
     const df = new DateFormatter(); df.dateFormat = "MMM yyyy";
     return `${Math.floor(n / 12)} J. ${n % 12} M. · ${df.string(dt)}`;
   })();
-  const z = w.addText(`Ziel in ${when}`); z.font = Font.semiboldSystemFont(12); z.textColor = Color.white(); z.lineLimit = 1; z.minimumScaleFactor = 0.7;
+  const z = w.addText(`Ziel in ${when}`); z.font = Font.boldSystemFont(15); z.textColor = Color.white(); z.lineLimit = 1; z.minimumScaleFactor = 0.7;
   const a = w.addText(`bei ${eur(cfg.rate)}/Monat · ${String(cfg.rendite).replace(".", ",")} % p. a.`);
-  a.font = Font.systemFont(9); a.textColor = DIM; a.lineLimit = 1; a.minimumScaleFactor = 0.8;
+  a.font = Font.systemFont(11); a.textColor = DIM; a.lineLimit = 1; a.minimumScaleFactor = 0.8;
 }
 w.addSpacer();
 
