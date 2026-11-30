@@ -1,6 +1,6 @@
 // Was läuft gerade besser? – Faktor-Duelle, Scriptable Widget (groß empfohlen, mittel = 4 Duelle)
 // Neutral, ohne Bezug zum eigenen Depot: Für jedes Duell steht, wer vorne liegt und um wie viel.
-// Linie = Verhältnis der beiden Kurse (steigt = linke Seite gewinnt). Gestrichelt = Startwert.
+// Linie = Vorsprung der führenden Seite (steigt = Vorsprung wächst). Gestrichelt = Startwert.
 //
 // Parameter: Zeitraum "1m", "3m" (Standard) oder "6m"
 // Quelle: Yahoo Finance (US-ETFs als Stellvertreter für die Faktoren)
@@ -8,10 +8,10 @@
 const DUELS = [
   { a: "IWF",  b: "IWD",  left: "Wachstum",  right: "Value",      label: "WACHSTUM VS. VALUE" },
   { a: "MTUM", b: "SPY",  left: "Momentum",  right: "Markt",      label: "MOMENTUM VS. MARKT" },
-  { a: "RSP",  b: "SPY",  left: "Breiter Markt", right: "Mega-Caps", label: "GLEICH- VS. MARKTGEWICHT" },
-  { a: "IWM",  b: "SPY",  left: "Nebenwerte", right: "Standardwerte", label: "KLEIN VS. GROSS" },
+  { a: "RSP",  b: "SPY",  left: "Breite", right: "Mega", leftLong: "breiten Markt", rightLong: "Mega-Caps", label: "GLEICH- VS. MARKTGEWICHT" },
+  { a: "IWM",  b: "SPY",  left: "Klein", right: "Groß", leftLong: "Nebenwerte", rightLong: "Standardwerte", label: "KLEIN VS. GROSS" },
   { a: "XLY",  b: "XLP",  left: "Zyklisch",  right: "Defensiv",   label: "ZYKLISCH VS. DEFENSIV" },
-  { a: "SPY",  b: "ACWX", left: "USA",       right: "Welt ex USA", label: "USA VS. REST DER WELT" },
+  { a: "SPY",  b: "ACWX", left: "USA",       right: "Welt", rightLong: "Welt ex USA", label: "USA VS. REST DER WELT" },
 ];
 const PER = { "1m": ["1mo", "1 Monat"], "3m": ["3mo", "3 Monate"], "6m": ["6mo", "6 Monate"] };
 const [RANGE, PLABEL] = PER[(args.widgetParameter || "3m").toLowerCase().trim()] || PER["3m"];
@@ -43,7 +43,10 @@ async function duel(d) {
     const [A, B] = await Promise.all([series(d.a), series(d.b)]);
     const days = Object.keys(A).filter(x => B[x] != null).sort();
     const r = days.map(x => A[x] / B[x]);
-    return { ...d, r, ch: (r[r.length - 1] / r[0] - 1) * 100 };
+    const ch = (r[r.length - 1] / r[0] - 1) * 100;
+    // Linie immer aus Sicht der führenden Seite: steigt = Vorsprung wächst (passt zum +%)
+    const lead = ch >= 0 ? r : r.map(x => 1 / x);
+    return { ...d, r: lead, ch: ch >= 0 ? ch : (lead[lead.length - 1] / lead[0] - 1) * 100 * -1 };
   } catch (e) { return { ...d, error: true }; }
 }
 
@@ -104,14 +107,14 @@ data.forEach(e => {
     const right = row.addStack(); right.layoutVertically(); right.size = new Size(big ? 82 : 74, 0);
     const v = right.addText(`+${nf(Math.abs(e.ch))}%`);
     v.font = Font.boldRoundedSystemFont(big ? 17 : 14); v.textColor = col; v.rightAlignText(); v.lineLimit = 1;
-    const who = right.addText(`für ${leftWins ? e.left : e.right}`);
+    const who = right.addText(`für ${leftWins ? (e.leftLong || e.left) : (e.rightLong || e.right)}`);
     who.font = Font.mediumSystemFont(9); who.textColor = GREY; who.rightAlignText(); who.lineLimit = 1; who.minimumScaleFactor = 0.7;
   }
   w.addSpacer(null);
 });
 
 const foot = w.addStack();
-const fl = foot.addText(`Vorsprung über ${PLABEL} · Linie = Verhältnis`); fl.font = Font.systemFont(9); fl.textColor = DIM;
+const fl = foot.addText(`Vorsprung über ${PLABEL} · Linie = Vorsprung des Führenden`); fl.font = Font.systemFont(9); fl.textColor = DIM;
 foot.addSpacer();
 const tf = new DateFormatter(); tf.useShortTimeStyle();
 const fr = foot.addText(`Stand ${tf.string(new Date())}`); fr.font = Font.systemFont(9); fr.textColor = DIM;
