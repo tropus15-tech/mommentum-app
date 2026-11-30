@@ -6,11 +6,11 @@
 // Quelle: Yahoo Finance (US-ETFs als Stellvertreter für die Faktoren)
 
 const DUELS = [
-  { a: "IWF",  b: "IWD",  left: "Wachstum",  right: "Value",      label: "WACHSTUM VS. VALUE" },
-  { a: "MTUM", b: "SPY",  left: "Momentum",  right: "Markt",      label: "MOMENTUM VS. MARKT" },
+  { a: "IWF",  b: "IWD",  left: "Wachstum",  right: "Value",      label: "WACHSTUM VS. VALUE", risk: true },
+  { a: "MTUM", b: "SPY",  left: "Momentum",  right: "Markt",      label: "MOMENTUM VS. MARKT", risk: true },
   { a: "RSP",  b: "SPY",  left: "Breite", right: "Mega", leftLong: "breiten Markt", rightLong: "Mega-Caps", label: "GLEICH- VS. MARKTGEWICHT" },
-  { a: "IWM",  b: "SPY",  left: "Klein", right: "Groß", leftLong: "Nebenwerte", rightLong: "Standardwerte", label: "KLEIN VS. GROSS" },
-  { a: "XLY",  b: "XLP",  left: "Zyklisch",  right: "Defensiv",   label: "ZYKLISCH VS. DEFENSIV" },
+  { a: "IWM",  b: "SPY",  left: "Klein", right: "Groß", leftLong: "Nebenwerte", rightLong: "Standardwerte", label: "KLEIN VS. GROSS", risk: true },
+  { a: "XLY",  b: "XLP",  left: "Zyklisch",  right: "Defensiv",   label: "ZYKLISCH VS. DEFENSIV", risk: true },
   { a: "SPY",  b: "ACWX", left: "USA",       right: "Welt", rightLong: "Welt ex USA", label: "USA VS. REST DER WELT" },
 ];
 const PER = { "1m": ["1mo", "1 Monat"], "3m": ["3mo", "3 Monate"], "6m": ["6mo", "6 Monate"] };
@@ -18,7 +18,9 @@ const [RANGE, PLABEL] = PER[(args.widgetParameter || "3m").toLowerCase().trim()]
 
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
 const GREY = new Color("#8E8E93"), DIM = new Color("#636366");
-const LEFT_C = new Color("#0A84FF"), RIGHT_C = new Color("#FF9F0A");   // neutrale Seitenfarben: blau = links, orange = rechts
+// Führende Seite weiß, unterlegene grau; Linie und Wert in einer ruhigen Farbe (keine Wertung)
+const ACCENT = new Color("#64D2FF"), WHITE = Color.white();
+// risk: true = linke Seite offensiv, rechte defensiv → zählt für die Zusammenfassung oben
 const nf = (x, d = 1) => x.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 const cache = {};
@@ -69,8 +71,14 @@ function spark(values, w, h, color) {
 }
 
 const fam = config.widgetFamily || "large";
-const list = fam === "large" || fam === "extraLarge" ? DUELS : DUELS.slice(0, 4);
-const data = await Promise.all(list.map(duel));
+const all = await Promise.all(DUELS.map(duel));
+const data = fam === "large" || fam === "extraLarge" ? all : all.filter(d => d.risk);
+
+// Zusammenfassung: wie viele der offensiv/defensiv-Duelle führt die defensive Seite?
+const riskD = all.filter(d => d.risk && !d.error);
+const def = riskD.filter(d => d.ch < 0).length, n = riskD.length;
+const mood = n === 0 ? "" : def === n ? "Markt defensiv" : def === 0 ? "Markt offensiv"
+  : def > n / 2 ? "eher defensiv" : def < n / 2 ? "eher offensiv" : "gemischt";
 
 const w = new ListWidget();
 const bg = new LinearGradient();
@@ -81,7 +89,10 @@ w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
 w.url = URLScheme.forRunningScript();
 
 const head = w.addStack();
+head.centerAlignContent();
 const ht = head.addText(`WAS LÄUFT BESSER? · ${PLABEL.toUpperCase()}`); ht.font = Font.semiboldSystemFont(10); ht.textColor = GREY;
+head.addSpacer();
+if (n) { const hm = head.addText(`${mood} · ${def} von ${n} defensiv`); hm.font = Font.semiboldSystemFont(11); hm.textColor = WHITE; }
 w.addSpacer(null);
 
 const big = fam === "large" || fam === "extraLarge";
@@ -94,12 +105,12 @@ data.forEach(e => {
     const x = left.addText("keine Daten"); x.font = Font.semiboldSystemFont(13); x.textColor = GREY;
   } else {
     const leftWins = e.ch >= 0;
-    const col = leftWins ? LEFT_C : RIGHT_C;
+    const col = ACCENT;
     // Führende Seite hell und farbig, unterlegene Seite grau
     const st = left.addStack(); st.layoutHorizontally(); st.bottomAlignContent();
-    const a = st.addText(e.left); a.font = Font.semiboldSystemFont(big ? 14 : 12); a.textColor = leftWins ? LEFT_C : DIM; a.lineLimit = 1;
+    const a = st.addText(e.left); a.font = Font.semiboldSystemFont(big ? 14 : 12); a.textColor = leftWins ? WHITE : DIM; a.lineLimit = 1;
     const vs = st.addText("  vs.  "); vs.font = Font.systemFont(big ? 11 : 10); vs.textColor = DIM;
-    const b = st.addText(e.right); b.font = Font.semiboldSystemFont(big ? 14 : 12); b.textColor = leftWins ? DIM : RIGHT_C; b.lineLimit = 1;
+    const b = st.addText(e.right); b.font = Font.semiboldSystemFont(big ? 14 : 12); b.textColor = leftWins ? DIM : WHITE; b.lineLimit = 1;
 
     row.addSpacer();
     if (big) { const img = row.addImage(spark(e.r, 70, 22, col)); img.imageSize = new Size(70, 22); row.addSpacer(10); }
