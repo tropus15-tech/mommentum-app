@@ -1,5 +1,5 @@
 // Sektor-Heatmap USA – Scriptable Widget (mittel)
-// 11 S&P-500-Sektoren (SPDR-Sektor-ETFs), sortiert nach Performance
+// 11 S&P-500-Sektoren (SPDR-Sektor-ETFs), sortiert nach Performance, + S&P 500 als Vergleich (Kachel mit Rahmen)
 // Parameter: leer = heute · "1m" = 1 Monat · "3m" = 3 Monate
 // Quelle: Yahoo Finance
 
@@ -50,38 +50,41 @@ w.url = URLScheme.forRunningScript();
 const head = w.addStack(); head.centerAlignContent();
 const t = head.addText(`US-SEKTOREN · ${PERIOD.label}`); t.font = Font.semiboldSystemFont(10); t.textColor = new Color("#8E8E93");
 head.addSpacer();
-if (spx != null) {
-  const s = head.addText(`S&P 500 ${sgn(spx)}${nf(spx)}%`); s.font = Font.semiboldSystemFont(10);
-  s.textColor = spx >= 0 ? new Color("#30D158") : new Color("#FF453A");
-}
-head.addSpacer(8);
 const tf = new DateFormatter(); tf.useShortTimeStyle();
 const ts = head.addText(tf.string(new Date())); ts.font = Font.mediumSystemFont(10); ts.textColor = new Color("#636366");
 w.addSpacer(6);
 
-// Raster 4 × 3 (11 Kacheln)
+// Raster 4 × 3: 11 Sektoren + S&P 500 als Vergleichskachel (Rahmen statt Füllung)
 const sw = Math.min(Device.screenSize().width, Device.screenSize().height);
 const W = sw * 0.845, H = W * 0.468;               // Größe des mittleren Widgets (geschätzt)
 const gap = 4, cols = 4;
 const tw = Math.floor((W - 24 - gap * (cols - 1)) / cols);
 const th = Math.floor((H - 20 - 14 - 6 - gap * 2) / 3);
 
+const cells = [...data, { n: "S&P 500", v: spx, bench: true }];
 for (let r = 0; r < 3; r++) {
   const row = w.addStack(); row.layoutHorizontally();
+  row.addSpacer();   // Raster mittig ausrichten
   for (let c = 0; c < cols; c++) {
-    const e = data[r * cols + c];
+    const e = cells[r * cols + c];
     if (!e) break;
     const tile = row.addStack(); tile.layoutVertically();
     tile.size = new Size(tw, th); tile.cornerRadius = 6;
-    tile.backgroundColor = tileColor(e.v);
+    if (e.bench) {
+      tile.borderWidth = 1.5;
+      tile.borderColor = e.v == null ? new Color("#636366") : (e.v >= 0 ? new Color("#30D158") : new Color("#FF453A"));
+      tile.backgroundColor = new Color("#1C1C1E");
+    } else tile.backgroundColor = tileColor(e.v);
     tile.setPadding(4, 6, 4, 6);
     const n = tile.addText(e.n); n.font = Font.semiboldSystemFont(10); n.textColor = Color.white();
     n.lineLimit = 1; n.minimumScaleFactor = 0.8;
     tile.addSpacer();
     const v = tile.addText(e.v == null ? "–" : `${sgn(e.v)}${nf(e.v)}%`);
-    v.font = Font.boldRoundedSystemFont(14); v.textColor = Color.white(); v.lineLimit = 1;
+    v.font = Font.boldRoundedSystemFont(14); v.lineLimit = 1;
+    v.textColor = e.bench && e.v != null ? (e.v >= 0 ? new Color("#30D158") : new Color("#FF453A")) : Color.white();
     if (c < cols - 1) row.addSpacer(gap);
   }
+  row.addSpacer();
   if (r < 2) w.addSpacer(gap);
 }
 
