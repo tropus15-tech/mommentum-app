@@ -146,12 +146,12 @@ if (!aaii) {
   w.addSpacer(6);
   const img = w.addImage(stack(aaii, W, 6)); img.imageSize = new Size(W, 6);
   w.addSpacer(4);
+  // nur Fakten: aktueller Abstand Bullen − Bären vs. langjähriger Durchschnitt (laut AAII), keine Wertung
   const spread = aaii.bull.v - aaii.bear.v;
-  const note = spread <= -15 ? "viele Bären – historisch eher konträres Kaufsignal"
-    : spread >= 20 ? "viele Bullen – historisch eher Vorsicht"
-    : spread < 0 ? "mehr Bären als Bullen" : "mehr Bullen als Bären";
-  const sp = w.addText(`Bullen − Bären: ${spread >= 0 ? "+" : ""}${nf(spread)} Pkt · ${note}`);
-  sp.font = Font.semiboldSystemFont(11); sp.textColor = spread < 0 ? RED : GREEN; sp.lineLimit = 1; sp.minimumScaleFactor = 0.7;
+  const avgSpread = aaii.bull.avg != null && aaii.bear.avg != null ? aaii.bull.avg - aaii.bear.avg : null;
+  const sp = w.addText(`Bullen − Bären: ${spread >= 0 ? "+" : ""}${nf(spread)} Pkt`
+    + (avgSpread != null ? ` · Ø seit 1987: ${avgSpread >= 0 ? "+" : ""}${nf(avgSpread)} Pkt` : ""));
+  sp.font = Font.semiboldSystemFont(11); sp.textColor = WHITE; sp.lineLimit = 1; sp.minimumScaleFactor = 0.7;
 }
 
 w.addSpacer(null);
