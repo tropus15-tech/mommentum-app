@@ -37,21 +37,55 @@ async function getFG() {
   } catch (e) { return null; }
 }
 
-// AAII: Zahlen aus der Seite lesen (Text nach "Bullish"/"Neutral"/"Bearish")
+// AAII: Zahlen aus dem Seitentext lesen (Text nach "Bullish"/"Neutral"/"Bearish")
+function parseAAII(raw) {
+  const txt = raw.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+  const grab = label => {
+    const m = new RegExp(label + "\\s*([0-9]{1,2}\\.[0-9])\\s*%\\s*(?:Avg\\s*([0-9]{1,2}\\.[0-9])\\s*%)?", "i").exec(txt);
+    return m ? { v: parseFloat(m[1]), avg: m[2] ? parseFloat(m[2]) : null } : null;
+  };
+  const bull = grab("Bullish"), neu = grab("Neutral"), bear = grab("Bearish");
+  const week = /Week ending ([A-Za-z]+ [0-9]{1,2}, [0-9]{4})/i.exec(txt);
+  return bull && neu && bear ? { bull, neu, bear, week: week ? week[1] : null } : null;
+}
+
+const AAII_URL = "https://www.aaii.com/sentimentsurvey";
+const fmA = FileManager.local();
+const aaiiCache = fmA.joinPath(fmA.documentsDirectory(), "aaii-cache.json");
+let aaiiDebug = [];
+
 async function getAAII() {
+  // 1) einfacher Abruf der Seite
   try {
-    const r = new Request("https://www.aaii.com/sentimentsurvey");
+    const r = new Request(AAII_URL);
     r.headers = { "User-Agent": UA, "Accept": "text/html" }; r.timeoutInterval = 15;
-    const txt = (await r.loadString()).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
-    const grab = label => {
-      const m = new RegExp(label + "\\s*([0-9]{1,2}\\.[0-9])\\s*%\\s*(?:Avg\\s*([0-9]{1,2}\\.[0-9])\\s*%)?", "i").exec(txt);
-      return m ? { v: parseFloat(m[1]), avg: m[2] ? parseFloat(m[2]) : null } : null;
-    };
-    const bull = grab("Bullish"), neu = grab("Neutral"), bear = grab("Bearish");
-    const week = /Week ending ([A-Za-z]+ [0-9]{1,2}, [0-9]{4})/i.exec(txt);
-    if (!bull || !neu || !bear) return null;
-    return { bull, neu, bear, week: week ? week[1] : null };
-  } catch (e) { return null; }
+    const html = await r.loadString();
+    aaiiDebug.push(`Abruf: HTTP ${r.response && r.response.statusCode}, ${html.length} Zeichen`);
+    const a = parseAAII(html);
+    if (a) return a;
+  } catch (e) { aaiiDebug.push("Abruf: " + e); }
+  // 2) Seite wie ein Browser laden (führt JavaScript aus), dann Text auslesen
+  try {
+    const wv = new WebView();
+    await wv.loadURL(AAII_URL);
+    for (let i = 0; i < 6; i++) {
+      const text = await wv.evaluateJavaScript("document.body ? document.body.innerText : ''");
+      const a = parseAAII(String(text || ""));
+      if (a) { aaiiDebug.push("WebView: ok"); return a; }
+      await new Promise(res => Timer.schedule(1000, false, res));
+    }
+    aaiiDebug.push("WebView: keine Zahlen gefunden");
+  } catch (e) { aaiiDebug.push("WebView: " + e); }
+  return null;
+}
+
+// Wochenwerte zwischenspeichern: schlägt der Abruf fehl, gelten die letzten Werte weiter
+async function getAAIICached() {
+  const live = await getAAII();
+  if (live) { fmA.writeString(aaiiCache, JSON.stringify({ ...live, saved: Date.now() })); return live; }
+  try { if (fmA.fileExists(aaiiCache)) return { ...JSON.parse(fmA.readString(aaiiCache)), cached: true }; } catch (e) {}
+  return null;
 }
 
 function bar(score, w, h, color) {
@@ -74,7 +108,7 @@ function stack(a, w, h) {
   return d.getImage();
 }
 
-const [fg, aaii] = await Promise.all([getFG(), getAAII()]);
+const [fg, aaii] = await Promise.all([getFG(), getAAIICached()]);
 
 const w = new ListWidget();
 const bg = new LinearGradient();
@@ -161,6 +195,9 @@ foot.addSpacer();
 const tf = new DateFormatter(); tf.useShortTimeStyle();
 const fr = foot.addText(`Stand ${tf.string(new Date())}`); fr.font = Font.systemFont(9); fr.textColor = DIM;
 
+if (!config.runsInWidget && (!aaii || aaii.cached)) {
+  const al = new Alert(); al.title = "AAII-Diagnose"; al.message = aaiiDebug.join("\n") || "–"; al.addAction("OK"); await al.present();
+}
 if (config.runsInWidget) Script.setWidget(w);
 else await w.presentLarge();
 Script.complete();
