@@ -93,11 +93,15 @@ function cell(parent, c) {
 
 const NA = label => ({ label, value: "–", valueColor: Color.gray(), sub: "keine Daten" });
 // neutral: weiß, Pfeil, keine Wertung
-const neutral = (q, label, d, pd = 1) => q ? { label, value: nf(q.price, d), sub: `${arrow(q.pct)} ${sign(q.pct)}${nf(q.pct, pd)}%`, subColor: WHITE, series: q.series } : NA(label);
+// Änderungen, die gerundet 0 ergeben, neutral grau als „±0,0 %“ statt „-0,0 %“ in Rot/Grün
+const flat = (x, pd) => Math.abs(x) < 0.5 * Math.pow(10, -pd);
+const neutral = (q, label, d, pd = 1) => q ? { label, value: nf(q.price, d),
+  sub: flat(q.pct, pd) ? `■ ±${nf(0, pd)}%` : `${arrow(q.pct)} ${sign(q.pct)}${nf(q.pct, pd)}%`,
+  subColor: flat(q.pct, pd) ? GREY : WHITE, series: q.series } : NA(label);
 // bewertet: steigt gut (upGood) oder schlecht für Aktien
 const judged = (q, label, d, upGood) => q ? {
-  label, value: nf(q.price, d), sub: `${sign(q.pct)}${nf(q.pct, 1)}%`,
-  subColor: (q.pct >= 0) === upGood ? GREEN : RED, series: q.series,
+  label, value: nf(q.price, d), sub: flat(q.pct, 1) ? "±0,0%" : `${sign(q.pct)}${nf(q.pct, 1)}%`,
+  subColor: flat(q.pct, 1) ? GREY : ((q.pct >= 0) === upGood ? GREEN : RED), series: q.series,
 } : NA(label);
 
 const cells = [
