@@ -4,7 +4,7 @@
 // Prognose: Monate bis zum Ziel bei monatlicher Sparrate und angenommener Rendite (Zinseszins, monatlich)
 //
 // Einstellungen per Widget-Parameter, z. B.:  ziel=100000; rate=1600; rendite=6
-// Mehrere Depots in Parqet werden zusammengezählt.
+// Mehrere Depots in Parqet werden zusammengezählt. Wert = ETFs + Cash (Verrechnungskonto), wie in Parqet.
 
 const parqet = importModule('parqet-login');
 
@@ -27,7 +27,7 @@ function monthsToGoal(pv, goal, rate, yearly) {
   return null;
 }
 
-let value = null, dayChg = null, errMsg = "keine Daten";
+let value = null, dayChg = null, cash = null, errMsg = "keine Daten";
 try {
   const ids = ((await parqet.api('/portfolios')).items || []).map(p => p.id);
   if (!ids.length) throw new Error('Kein Depot freigegeben');
@@ -41,6 +41,9 @@ try {
   });
   const v = perf.performance && perf.performance.valuation;
   value = v.atIntervalEnd;
+  // Cash = Verrechnungskonto (Positionen vom Typ "cash")
+  cash = (perf.holdings || []).filter(h => h.asset && h.asset.type === 'cash')
+    .reduce((sum, h) => sum + ((h.position && h.position.currentValue) || 0), 0);
   // Tagesgewinn wie in Parqet: Kursgewinne + realisierte Gewinne + Dividenden (ohne Einzahlungen/Käufe)
   const P = perf.performance, g = k => (P[k] && P[k].inInterval && Number(P[k].inInterval.gainNet)) || 0;
   dayChg = (P.unrealizedGains || P.realizedGains) ? g('unrealizedGains') + g('realizedGains') + g('dividends')
@@ -77,6 +80,11 @@ if (value == null) {
   w.addSpacer(3);
   const pr = w.addText(`${Math.round(frac * 100)} % erreicht · fehlen ${eur(Math.max(0, cfg.ziel - value))}`);
   pr.font = Font.mediumSystemFont(12); pr.textColor = GREY; pr.lineLimit = 1; pr.minimumScaleFactor = 0.7;
+  if (cash != null) {
+    const pct = value ? cash / value * 100 : 0;
+    const cs = w.addText(`davon Cash ${eur(cash)} (${pct.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %)`);
+    cs.font = Font.mediumSystemFont(12); cs.textColor = GREY; cs.lineLimit = 1; cs.minimumScaleFactor = 0.7;
+  }
 
   w.addSpacer(6);
   const n = monthsToGoal(value, cfg.ziel, cfg.rate, cfg.rendite);
