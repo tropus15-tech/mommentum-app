@@ -2,7 +2,20 @@
 // Benötigt das Modul "parqet-login" (gleicher Ordner in Scriptable).
 // Fragt die Client-ID ab, öffnet die Parqet-Anmeldung und zeigt danach die freigegebenen Depots.
 
-const parqet = importModule('parqet-login');
+// Schritt 0: sofort sichtbares Lebenszeichen + Modul laden (Fehler werden angezeigt statt still zu scheitern)
+let parqet;
+try {
+  parqet = importModule('parqet-login');
+} catch (e) {
+  const m = new Alert();
+  m.title = 'Modul nicht gefunden';
+  m.message = 'Das Skript „parqet-login“ fehlt oder hat einen Fehler:\n\n' + String(e.message || e)
+    + '\n\nIn Scriptable muss es exakt „parqet-login“ heißen (ohne Leerzeichen, klein geschrieben).';
+  m.addAction('OK');
+  await m.present();
+  Script.complete();
+  throw e;
+}
 
 const a = new Alert();
 a.title = 'Parqet verbinden';
