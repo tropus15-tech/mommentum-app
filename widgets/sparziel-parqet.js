@@ -73,7 +73,7 @@ if (value == null) {
   const n = monthsToGoal(value, cfg.ziel, cfg.rate, cfg.rendite);
   const when = n == null ? "über 100 Jahre" : n === 0 ? "erreicht 🎉" : (() => {
     const dt = new Date(); dt.setMonth(dt.getMonth() + n);
-    const df = new DateFormatter(); df.dateFormat = "MMM yyyy";
+    const df = new DateFormatter(); df.dateFormat = "MM/yy";
     return `${Math.floor(n / 12)} J. ${n % 12} M. · ${df.string(dt)}`;
   })();
   const z = w.addText(`Ziel in ${when}`); z.font = Font.boldSystemFont(15); z.textColor = Color.white(); z.lineLimit = 1; z.minimumScaleFactor = 0.7;
