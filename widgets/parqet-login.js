@@ -1,5 +1,6 @@
 // Parqet-Anmeldung für Scriptable-Widgets (Modul)
-// In Scriptable GENAU unter dem Namen "parqet-login" speichern.
+// In Scriptable GENAU unter dem Namen "parqet-login" speichern (wird nicht selbst gestartet).
+// Zum Verbinden das Skript "Parqet verbinden" (parqet-verbinden.js) starten.
 // Widgets laden es mit:  const parqet = importModule('parqet-login');
 //
 // Ablauf: OAuth 2.0 Authorization Code mit PKCE (laut Parqet Developer Hub), Scope nur "portfolio:read".
@@ -131,19 +132,3 @@ async function api(path, body) {
 function logout() { [KC_TOKENS, KC_CLIENT].forEach(k => { if (Keychain.contains(k)) Keychain.remove(k); }); }
 
 module.exports = { api, token, login, logout };
-
-// Direkt gestartet (nicht per importModule): Verbindung herstellen und testen
-if (!config.runsInWidget && Script.name() === 'parqet-login') {
-  (async () => {
-    try {
-      await login();
-      const p = await api('/portfolios');
-      const a = new Alert(); a.title = 'Parqet verbunden';
-      a.message = (p.items || []).map(x => `• ${x.name}`).join('\n') || 'Keine Depots freigegeben';
-      a.addAction('OK'); await a.present();
-    } catch (e) {
-      const a = new Alert(); a.title = 'Parqet'; a.message = String(e.message || e); a.addAction('OK'); await a.present();
-    }
-    Script.complete();
-  })();
-}
