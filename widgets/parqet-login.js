@@ -120,13 +120,23 @@ async function token() {
 
 async function api(path, body) {
   const r = new Request(`${ISSUER}${path}`);
-  r.headers = { Authorization: `Bearer ${await token()}`, Accept: 'application/json' };
-  if (body) { r.method = 'POST'; r.headers['Content-Type'] = 'application/json'; r.body = JSON.stringify(body); }
-  const j = await r.loadJSON();
+  // Header-Objekt komplett zusammenbauen und dann zuweisen (nachträgliches Ändern wird von Scriptable nicht übernommen)
+  const headers = { Authorization: `Bearer ${await token()}`, Accept: 'application/json' };
+  if (body) {
+    headers['Content-Type'] = 'application/json';
+    r.method = 'POST';
+    r.body = JSON.stringify(body);
+  }
+  r.headers = headers;
+  const text = await r.loadString();
   const code = r.response.statusCode;
   if (code === 401) { Keychain.remove(KC_TOKENS); throw new Error('Parqet: Anmeldung abgelaufen'); }
-  if (code >= 400) throw new Error(`Parqet-API ${code}`);
-  return j;
+  if (code >= 400) {
+    let detail = '';
+    try { const j = JSON.parse(text); detail = j.message || j.error || ''; if (Array.isArray(detail)) detail = detail.join(', '); } catch (e) { detail = text.slice(0, 120); }
+    throw new Error(`Parqet-API ${code}${detail ? ': ' + detail : ''}`);
+  }
+  return JSON.parse(text);
 }
 
 function logout() { [KC_TOKENS, KC_CLIENT].forEach(k => { if (Keychain.contains(k)) Keychain.remove(k); }); }
