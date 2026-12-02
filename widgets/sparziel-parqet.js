@@ -35,7 +35,10 @@ try {
   const perf = await parqet.api('/performance', { portfolioIds: ids, interval: { type: 'relative', value: '1d' }, currency: 'EUR' });
   const v = perf.performance && perf.performance.valuation;
   value = v.atIntervalEnd;
-  dayChg = v.atIntervalEnd - v.atIntervalStart;   // enthält auch Ein-/Auszahlungen des Tages
+  // Tagesgewinn wie in Parqet: Kursgewinne + realisierte Gewinne + Dividenden (ohne Einzahlungen/Käufe)
+  const P = perf.performance, g = k => (P[k] && P[k].inInterval && Number(P[k].inInterval.gainNet)) || 0;
+  dayChg = (P.unrealizedGains || P.realizedGains) ? g('unrealizedGains') + g('realizedGains') + g('dividends')
+    : v.atIntervalEnd - v.atIntervalStart;
 } catch (e) { errMsg = String(e.message || e); }
 
 const fam = config.widgetFamily || "small";
