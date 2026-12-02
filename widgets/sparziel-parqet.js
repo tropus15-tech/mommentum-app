@@ -31,8 +31,14 @@ let value = null, dayChg = null, errMsg = "keine Daten";
 try {
   const ids = ((await parqet.api('/portfolios')).items || []).map(p => p.id);
   if (!ids.length) throw new Error('Kein Depot freigegeben');
-  // Bewertung heute vs. gestern (Intervall 1 Tag), in Euro
-  const perf = await parqet.api('/performance', { portfolioIds: ids, interval: { type: 'relative', value: '1d' }, currency: 'EUR' });
+  // Zeitraum = heute (ab 0:00 Uhr) bis jetzt. Das relative Intervall "1d" umfasst laut Parqet-Daten
+  // zwei Handelstage (ab Vorvortag), daher absolut – so stimmt "heute" mit der Parqet-App überein.
+  const now = new Date(), pad = n => String(n).padStart(2, '0');
+  const start = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T00:00:00.000Z`;
+  const perf = await parqet.api('/performance', {
+    portfolioIds: ids, currency: 'EUR',
+    interval: { type: 'absolute', start, end: now.toISOString() },
+  });
   const v = perf.performance && perf.performance.valuation;
   value = v.atIntervalEnd;
   // Tagesgewinn wie in Parqet: Kursgewinne + realisierte Gewinne + Dividenden (ohne Einzahlungen/Käufe)
